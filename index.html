@@ -113,6 +113,7 @@
   span.status.st-invoicereceived { color: var(--green); background: var(--green-bg); border-color: var(--green-bd); }
   span.status.st-yes { color: var(--green); background: var(--green-bg); border-color: var(--green-bd); }
   span.status.st-no  { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-bd); }
+  span.status.st-na  { color: var(--gray); background: var(--gray-bg); border-color: var(--border-strong); }
   .wrap { padding: 16px 16px 40px; }
   .title { font-size: 20px; font-weight: 700; margin: 6px 2px 2px; display: flex; align-items: center; gap: 9px; }
   .logo { width: 26px; height: 26px; flex: none; }
@@ -216,6 +217,7 @@
   select.status.st-invoicereceived { color: var(--green); background: var(--green-bg); border-color: var(--green-bd); }
   select.status.st-yes { color: var(--green); background: var(--green-bg); border-color: var(--green-bd); }
   select.status.st-no  { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-bd); }
+  select.status.st-na  { color: var(--gray); background: var(--gray-bg); border-color: var(--border-strong); }
   /* legacy values keep a sensible color if any old rows still use them */
   select.status.st-ordered  { color: var(--blue);  background: var(--blue-bg);  border-color: var(--blue-bd); }
   select.status.st-invoiced { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-bd); }
@@ -314,6 +316,7 @@
             <th class="sortable num" data-sort="invoice_amount">Invoice Amount<span class="caret" data-c="invoice_amount"></span></th>
             <th class="sortable" data-sort="date_invoiced">Date Invoiced<span class="caret" data-c="date_invoiced"></span></th>
             <th>Re-order Sheet</th>
+            <th class="sortable" data-sort="reordered">Re-ordered?<span class="caret" data-c="reordered"></span></th>
             <th class="sortable" data-sort="note">Note<span class="caret" data-c="note"></span></th>
             <th class="colact"></th>
           </tr>
@@ -398,6 +401,7 @@
   const STATUS_OPTIONS = ["For Uploading", "Uploaded"];
   const INVOICE_STATUS_OPTIONS = ["Awaiting Invoice", "Invoice Received"];
   const ORDER_PLACED_OPTIONS = ["Yes", "No"];
+  const REORDERED_OPTIONS = ["Yes", "No", "NA"];
   const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
   const $ = (id) => document.getElementById(id);
 
@@ -955,6 +959,8 @@
     const invStatusOpts = ['<option value=""></option>'].concat(INVOICE_STATUS_OPTIONS.concat(INVOICE_STATUS_OPTIONS.includes(ist) || !ist ? [] : [ist]).map((o) => '<option value="' + esc(o) + '"' + (o === ist ? " selected" : "") + ">" + esc(o) + "</option>")).join("");
     const op = r.order_placed || "";
     const orderPlacedOpts = ['<option value=""></option>'].concat(ORDER_PLACED_OPTIONS.concat(ORDER_PLACED_OPTIONS.includes(op) || !op ? [] : [op]).map((o) => '<option value="' + esc(o) + '"' + (o === op ? " selected" : "") + ">" + esc(o) + "</option>")).join("");
+    const ro = r.reordered || "";
+    const reorderedOpts = ['<option value=""></option>'].concat(REORDERED_OPTIONS.concat(REORDERED_OPTIONS.includes(ro) || !ro ? [] : [ro]).map((o) => '<option value="' + esc(o) + '"' + (o === ro ? " selected" : "") + ">" + esc(o) + "</option>")).join("");
     tr.innerHTML =
       '<td class="colcheck"><input type="checkbox" class="rowsel" data-id="' + r.id + '"' + (selected.has(r.id) ? " checked" : "") + "></td>" +
       '<td class="colref"><span class="ref" data-copy="' + r.id + '" title="Click to copy id">' + r.id.slice(0, 8).toUpperCase() + "</span></td>" +
@@ -969,6 +975,7 @@
       '<td class="num">' + moneyCell(r.id, "invoice_amount", r.invoice_amount) + "</td>" +
       "<td>" + ci(r.id, "date_invoiced", "date", r.date_invoiced, 'type="date"') + "</td>" +
       "<td>" + linkCell(r, "reorder_sheet", true) + "</td>" +
+      '<td><select class="status ' + slug(ro) + '" data-id="' + r.id + '" data-field="reordered">' + reorderedOpts + "</select></td>" +
       "<td>" + ci(r.id, "note", "text", r.note) + "</td>" +
       '<td class="colact"><span class="rowmail" data-mail="' + r.id + '" title="Email this item to ' + NOTIFY_EMAIL + '">✉</span><span class="trash" data-del="' + r.id + '" title="Delete row">🗑</span></td>';
     return tr;
