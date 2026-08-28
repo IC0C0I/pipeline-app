@@ -57,6 +57,8 @@
   .tab { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 7px; cursor: pointer; color: var(--muted); font-weight: 600; font-size: 12.5px; border: 1px solid transparent; white-space: nowrap; }
   .tab:hover { color: var(--text); background: var(--panel-2); }
   .tab.active { color: #fff; background: var(--panel-2); border-color: var(--border-strong); }
+  .tab.chan { font-weight: 700; }
+  .tab.chan.active { color: #fff; background: color-mix(in srgb, var(--accent) 20%, transparent); border-color: color-mix(in srgb, var(--accent) 45%, transparent); }
   .tab .dot { width: 8px; height: 8px; border-radius: 50%; }
   .userbox { margin-left: auto; display: flex; align-items: center; gap: 10px; color: var(--muted); font-size: 12.5px; }
   .userbox b { color: var(--text); font-weight: 600; }
@@ -410,6 +412,9 @@
   let currentNav = localStorage.getItem("pl_nav") || "pipeline";
   if (currentNav === "upload") currentNav = "pipeline"; // Invoice Upload view retired
   let navCollapsed = localStorage.getItem("pl_nav_collapsed") === "1";
+  const CHANNELS = ["Amazon", "Walmart"];
+  let currentChannel = localStorage.getItem("pl_channel") || "Amazon";
+  if (!CHANNELS.includes(currentChannel)) currentChannel = "Amazon";
   let dragId = null;
   let pollTimer = null, lastSnapshot = "", filesFlat = [];
   let session = null;
@@ -556,6 +561,7 @@
     const q = (filters._search || "").toLowerCase().trim();
     const fields = Object.keys(columnFilters);
     return rowsData.filter((r) => {
+      if ((r.channel || "Amazon") !== currentChannel) return false;
       if (activeTab !== "All" && (r.status || "") !== activeTab) return false;
       if (q) { const hay = [r.distributor, r.order_sheet_label, r.reorder_sheet_label, r.invoice_no, r.note].join(" ").toLowerCase(); if (!hay.includes(q)) return false; }
       for (const f of fields) { const allowed = columnFilters[f]; if (allowed && !allowed.has(cellVal(f, r))) return false; }
@@ -580,6 +586,16 @@
   const STATUS_COLORS = { "For Uploading": "var(--amber)", "Uploaded": "var(--green)" };
   function renderTabs() {
     const bar = $("tabbar"); bar.innerHTML = "";
+    // Channel selector (Amazon / Walmart) — each is a separate pipeline
+    CHANNELS.forEach((ch) => {
+      const el = document.createElement("div");
+      el.className = "tab chan" + (currentChannel === ch ? " active" : "");
+      el.innerHTML = "<span>" + esc(ch) + "</span>";
+      el.onclick = () => setChannel(ch);
+      bar.appendChild(el);
+    });
+    bar.appendChild(Object.assign(document.createElement("div"), { className: "tab-sep" }));
+    const titleEl = document.querySelector("#view-pipeline .title"); if (titleEl) titleEl.textContent = "Pipeline · " + currentChannel;
     // Grid / Kanban view toggle
     [["grid", "▦ Grid"], ["kanban", "▨ Kanban"]].forEach(([mode, label]) => {
       const el = document.createElement("div");
@@ -590,7 +606,7 @@
     });
     if (viewMode === "grid") {
       const sep = document.createElement("div"); sep.className = "tab-sep"; bar.appendChild(sep);
-      const present = [...new Set(rowsData.map((r) => r.status).filter(Boolean))];
+      const present = [...new Set(rowsData.filter((r) => (r.channel || "Amazon") === currentChannel).map((r) => r.status).filter(Boolean))];
       const tabs = ["All", ...STATUS_OPTIONS.filter((s) => present.includes(s))];
       tabs.forEach((t) => {
         const el = document.createElement("div");
@@ -715,6 +731,12 @@
     $("gridWrap").style.display = grid ? "" : "none";
     $("kanban").style.display = grid ? "none" : "";
     if (!grid) { activeTab = "All"; $("emptyState").style.display = "none"; }
+    renderTabs(); renderActive(); renderStats();
+  }
+  function setChannel(ch) {
+    if (!CHANNELS.includes(ch)) return;
+    currentChannel = ch; localStorage.setItem("pl_channel", ch);
+    activeTab = "All"; selected.clear();
     renderTabs(); renderActive(); renderStats();
   }
 
@@ -969,7 +991,7 @@
   }
   async function addRow() {
     try {
-      const res = await api(REST, { method: "POST", headers: { Prefer: "return=representation" } }, { distributor: "" });
+      const res = await api(REST, { method: "POST", headers: { Prefer: "return=representation" } }, { distributor: "", channel: currentChannel });
       if (!res.ok) throw new Error("HTTP " + res.status + " " + (await res.text()));
       const [rec] = await res.json();
       rowsData.unshift(rec); activeTab = "All"; filters._search = ""; $("search").value = ""; sortState = { field: null, dir: "asc" }; columnFilters = {};
