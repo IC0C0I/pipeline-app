@@ -111,6 +111,7 @@
   span.status { display: inline-block; font-weight: 600; font-size: 11.5px; padding: 3px 10px; border-radius: 999px; border: 1px solid var(--border-strong); background: var(--chip-bg); color: var(--text); }
   span.status.st-awaitinginvoice { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-bd); }
   span.status.st-invoicereceived { color: var(--green); background: var(--green-bg); border-color: var(--green-bd); }
+  span.status.st-cancelled { color: var(--red); background: var(--red-bg); border-color: var(--red-bd); }
   span.status.st-yes { color: var(--green); background: var(--green-bg); border-color: var(--green-bd); }
   span.status.st-no  { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-bd); }
   span.status.st-na  { color: var(--gray); background: var(--gray-bg); border-color: var(--border-strong); }
@@ -399,7 +400,7 @@
   const MAX_FILE = 10 * 1024 * 1024; // 10 MB cap for attached PDFs
 
   const STATUS_OPTIONS = ["For Uploading", "Uploaded"];
-  const INVOICE_STATUS_OPTIONS = ["Awaiting Invoice", "Invoice Received"];
+  const INVOICE_STATUS_OPTIONS = ["Awaiting Invoice", "Invoice Received", "Cancelled"];
   const ORDER_PLACED_OPTIONS = ["Yes", "No"];
   const REORDERED_OPTIONS = ["Yes", "No", "NA"];
   const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
@@ -655,7 +656,7 @@
     const q = ($("uploadSearch").value || "").toLowerCase().trim();
     const onlyAwaiting = $("uploadAwaiting").checked;
     let orders = rowsData.slice();
-    if (onlyAwaiting) orders = orders.filter((r) => (r.invoice_status || "") !== "Invoice Received");
+    if (onlyAwaiting) orders = orders.filter((r) => !["Invoice Received", "Cancelled"].includes(r.invoice_status || ""));
     if (q) orders = orders.filter((r) => [r.distributor, r.invoice_no, r.note].join(" ").toLowerCase().includes(q));
     $("uploadCount").textContent = orders.length + " order" + (orders.length === 1 ? "" : "s");
     host.innerHTML = "";
