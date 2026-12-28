@@ -221,6 +221,9 @@
   select.status.st-yes { color: var(--green); background: var(--green-bg); border-color: var(--green-bd); }
   select.status.st-no  { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-bd); }
   select.status.st-na  { color: var(--gray); background: var(--gray-bg); border-color: var(--border-strong); }
+  select.status.st-oms { color: var(--blue); background: var(--blue-bg); border-color: var(--blue-bd); }
+  select.status.st-sbreorder { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-bd); }
+  select.status.st-manual { color: var(--gray); background: var(--gray-bg); border-color: var(--border-strong); }
   /* legacy values keep a sensible color if any old rows still use them */
   select.status.st-ordered  { color: var(--blue);  background: var(--blue-bg);  border-color: var(--blue-bd); }
   select.status.st-invoiced { color: var(--amber); background: var(--amber-bg); border-color: var(--amber-bd); }
@@ -310,6 +313,7 @@
             <th class="colref">Ref</th>
             <th class="sortable" data-sort="distributor">Distributor<span class="caret" data-c="distributor"></span></th>
             <th class="sortable" data-sort="date_order">Date Ordered<span class="caret" data-c="date_order"></span></th>
+            <th class="sortable" data-sort="source">Source<span class="caret" data-c="source"></span></th>
             <th>Order Sheet</th>
             <th class="sortable num" data-sort="order_amount">Order Amount<span class="caret" data-c="order_amount"></span></th>
             <th class="sortable" data-sort="status">OTDB Status<span class="caret" data-c="status"></span></th>
@@ -405,6 +409,7 @@
   const INVOICE_STATUS_OPTIONS = ["Awaiting Invoice", "Partial Invoice Received", "Invoice Received", "Cancelled"];
   const ORDER_PLACED_OPTIONS = ["Yes", "No"];
   const REORDERED_OPTIONS = ["Yes", "No", "NA"];
+  const SOURCE_OPTIONS = ["OMS", "SB Reorder", "Manual"]; // filled in by the OMS, the Order Template Maker, or the database default for + Add entry
   const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
   const $ = (id) => document.getElementById(id);
 
@@ -964,11 +969,14 @@
     const orderPlacedOpts = ['<option value=""></option>'].concat(ORDER_PLACED_OPTIONS.concat(ORDER_PLACED_OPTIONS.includes(op) || !op ? [] : [op]).map((o) => '<option value="' + esc(o) + '"' + (o === op ? " selected" : "") + ">" + esc(o) + "</option>")).join("");
     const ro = r.reordered || "";
     const reorderedOpts = ['<option value=""></option>'].concat(REORDERED_OPTIONS.concat(REORDERED_OPTIONS.includes(ro) || !ro ? [] : [ro]).map((o) => '<option value="' + esc(o) + '"' + (o === ro ? " selected" : "") + ">" + esc(o) + "</option>")).join("");
+    const src = r.source || "";
+    const sourceOpts = ['<option value=""></option>'].concat(SOURCE_OPTIONS.concat(SOURCE_OPTIONS.includes(src) || !src ? [] : [src]).map((o) => '<option value="' + esc(o) + '"' + (o === src ? " selected" : "") + ">" + esc(o) + "</option>")).join("");
     tr.innerHTML =
       '<td class="colcheck"><input type="checkbox" class="rowsel" data-id="' + r.id + '"' + (selected.has(r.id) ? " checked" : "") + "></td>" +
       '<td class="colref"><span class="ref" data-copy="' + r.id + '" title="Click to copy id">' + r.id.slice(0, 8).toUpperCase() + "</span></td>" +
       "<td>" + ci(r.id, "distributor", "text", r.distributor) + "</td>" +
       "<td>" + ci(r.id, "date_order", "date", r.date_order, 'type="date"') + "</td>" +
+      '<td><select class="status ' + slug(src) + '" data-id="' + r.id + '" data-field="source">' + sourceOpts + "</select></td>" +
       "<td>" + linkCell(r, "order_sheet", true) + "</td>" +
       '<td class="num">' + moneyCell(r.id, "order_amount", r.order_amount) + "</td>" +
       '<td><select class="status ' + slug(st) + '" data-id="' + r.id + '" data-field="status">' + statusOpts + "</select></td>" +
