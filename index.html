@@ -154,7 +154,7 @@
   #filterPop .fp-actions { display: flex; gap: 12px; padding: 0 2px 7px; border-bottom: 1px solid var(--border); margin-bottom: 6px; }
   #filterPop .fp-actions a { cursor: pointer; color: var(--link); font-size: 11.5px; font-weight: 600; }
   #filterPop .fp-list { max-height: 230px; overflow-y: auto; display: flex; flex-direction: column; }
-  #filterPop .fp-list label { display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 5px; cursor: pointer; font-size: 12.5px; font-weight: 400; color: var(--text); text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #filterPop .fp-list label { flex: none; display: flex; align-items: center; gap: 8px; padding: 5px 6px; border-radius: 5px; cursor: pointer; font-size: 12.5px; font-weight: 400; color: var(--text); text-transform: none; letter-spacing: 0; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   #filterPop .fp-list label:hover { background: var(--panel-2); }
   #filterPop .fp-list label span { overflow: hidden; text-overflow: ellipsis; }
   #filterPop .fp-empty { color: var(--muted); font-size: 12px; padding: 8px 6px; }
@@ -559,7 +559,7 @@
   }
   function distinctValues(field) {
     const set = new Set();
-    rowsData.forEach((r) => set.add(cellVal(field, r)));
+    rowsData.forEach((r) => { if ((r.channel || "Amazon") === currentChannel) set.add(cellVal(field, r)); });
     const isNum = field === "order_amount" || field === "invoice_amount";
     return [...set].sort((a, b) => {
       if (a === "(Blanks)") return 1;
@@ -748,7 +748,7 @@
   function setChannel(ch) {
     if (!CHANNELS.includes(ch)) return;
     currentChannel = ch; localStorage.setItem("pl_channel", ch);
-    activeTab = "All"; selected.clear();
+    activeTab = "All"; selected.clear(); columnFilters = {}; updateFunnels();
     renderTabs(); renderActive(); renderStats();
   }
 
@@ -1092,7 +1092,9 @@
     pop.style.top = (r.bottom + 5) + "px";
     pop.querySelector(".fp-search").focus();
   }
+  let fpAppliedAt = 0;
   function applyFilterFromPop() {
+    fpAppliedAt = Date.now();
     const cbs = [...$("filterPop").querySelectorAll(".fp-cb")];
     const checked = cbs.filter((c) => c.checked).map((c) => c.value);
     if (checked.length === cbs.length) delete columnFilters[fpField];
@@ -1123,7 +1125,7 @@
       if (pop.contains(e.target) || e.target.closest(".funnel")) return;
       pop.classList.remove("show");
     });
-    const gs = document.querySelector(".grid-scroll"); if (gs) gs.addEventListener("scroll", () => pop.classList.remove("show"));
+    const gs = document.querySelector(".grid-scroll"); if (gs) gs.addEventListener("scroll", () => { if (Date.now() - fpAppliedAt > 400) pop.classList.remove("show"); }); // ticking a value can shift the table by itself: keep the list open then
   }
 
   $("search").addEventListener("input", (e) => { filters._search = e.target.value; renderView(); renderStats(); });
