@@ -263,14 +263,19 @@
   <div id="auth">
     <div class="authcard">
       <h1>Pipeline</h1>
-      <p id="authSub">Sign in to continue.</p>
-      <label for="email">Email</label>
-      <input id="email" type="email" autocomplete="username" placeholder="you@company.com" />
-      <label for="password">Password</label>
-      <input id="password" type="password" autocomplete="current-password" placeholder="••••••••" />
-      <button class="btn" id="authBtn">Sign in</button>
+      <p id="authSub"></p>
+      <form id="emailForm">
+        <label for="email">Company email</label>
+        <input id="email" type="email" autocomplete="username" placeholder="you@usawholesalesupplies.com" />
+        <button class="btn" id="sendCodeBtn">Send code</button>
+      </form>
+      <form id="codeForm" style="display:none">
+        <label for="code">Code from your email</label>
+        <input id="code" type="text" inputmode="numeric" autocomplete="one-time-code" maxlength="12" />
+        <button class="btn" id="verifyBtn">Sign in</button>
+      </form>
       <div id="authMsg"></div>
-      <div class="alt" id="authAlt">No account yet? <a id="toggleMode">Create one</a></div>
+      <div class="alt" id="codeAlt" style="display:none"><a id="resendCode">Send a new code</a> · <a id="changeEmail">Use another email</a></div>
     </div>
   </div>
 
@@ -403,6 +408,7 @@
   const REST = SUPABASE_URL + "/rest/v1/pipeline_entries";
   const REST_FILES = SUPABASE_URL + "/rest/v1/pipeline_files";
   const AUTH = SUPABASE_URL + "/auth/v1";
+  const COMPANY_DOMAIN = "usawholesalesupplies.com";
   const MAX_FILE = 10 * 1024 * 1024; // 10 MB cap for attached PDFs
 
   const STATUS_OPTIONS = ["For Uploading", "Uploaded"];
@@ -413,7 +419,7 @@
   const usd = new Intl.NumberFormat("en-US", { style: "currency", currency: "USD" });
   const $ = (id) => document.getElementById(id);
 
-  let rowsData = [], activeTab = "All", authMode = "signin";
+  let rowsData = [], activeTab = "All";
   let sortState = { field: null, dir: "asc" };
   const selected = new Set(), filters = {};
   let columnFilters = {}; // field -> Set(allowed display values); absent key = column unfiltered
@@ -466,34 +472,39 @@
   }
 
   function showAuth(show) { $("auth").className = show ? "" : "hide"; }
-  function setAuthMode(mode) {
-    authMode = mode;
-    $("authBtn").textContent = mode === "signin" ? "Sign in" : "Create account";
-    $("authSub").textContent = mode === "signin" ? "Sign in to continue." : "Create your account.";
-    $("authAlt").innerHTML = mode === "signin" ? 'No account yet? <a id="toggleMode">Create one</a>' : 'Have an account? <a id="toggleMode">Sign in</a>';
-    $("password").autocomplete = mode === "signin" ? "current-password" : "new-password";
-    $("toggleMode").onclick = () => setAuthMode(mode === "signin" ? "signup" : "signin");
-    $("authMsg").textContent = "";
+  // Sign-in: company email -> Supabase emails a one-time code -> code opens a session. No passwords.
+  // The database is what enforces company-only access; the domain check here only gives a clear message.
+  let codeEmail = "";
+  function showCodeStep(on) {
+    $("emailForm").style.display = on ? "none" : ""; $("codeForm").style.display = $("codeAlt").style.display = on ? "" : "none";
+    $("authSub").textContent = on ? "We sent a code to " + codeEmail + "." : "Enter your company email and we'll send you a code.";
+    $("code").value = ""; authMsg("", false); $(on ? "code" : "email").focus();
   }
-  async function doAuth() {
-    const email = $("email").value.trim(), password = $("password").value;
-    if (!email || !password) { authMsg("Enter email and password.", true); return; }
-    $("authBtn").disabled = true;
+  async function authPost(path, body) {
+    const r = await fetch(AUTH + path, { method: "POST", headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify(body) });
+    const d = await r.json().catch(() => ({}));
+    if (!r.ok) { const e = new Error(d.msg || d.error_description || d.error || ("HTTP " + r.status)); e.code = d.error_code; throw e; }
+    return d;
+  }
+  async function sendCode(resend) {
+    const email = resend ? codeEmail : $("email").value.trim().toLowerCase();
+    if (!/^[^@\s]+@[^@\s]+$/.test(email) || !email.endsWith("@" + COMPANY_DOMAIN)) { authMsg("Use your @" + COMPANY_DOMAIN + " email.", true); return; }
+    if ($("sendCodeBtn").disabled) return;
+    $("sendCodeBtn").disabled = true; authMsg("Sending…", false);
     try {
-      if (authMode === "signup") {
-        const r = await fetch(AUTH + "/signup", { method: "POST", headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.msg || d.error_description || d.error || ("HTTP " + r.status));
-        if (d.access_token) { setSession(d); enterApp(); }
-        else authMsg("Account created. Check your email to confirm, then sign in.", false);
-      } else {
-        const r = await fetch(AUTH + "/token?grant_type=password", { method: "POST", headers: { apikey: SUPABASE_KEY, "Content-Type": "application/json" }, body: JSON.stringify({ email, password }) });
-        const d = await r.json();
-        if (!r.ok) throw new Error(d.error_description || d.msg || d.error || ("HTTP " + r.status));
-        setSession(d); enterApp();
-      }
+      await authPost("/otp", { email, create_user: true });
+      codeEmail = email; showCodeStep(true);
+      if (resend) authMsg("New code sent. Use the latest one.", false);
     } catch (e) { authMsg(e.message, true); }
-    finally { $("authBtn").disabled = false; }
+    finally { $("sendCodeBtn").disabled = false; }
+  }
+  async function verifyCode() {
+    const token = $("code").value.replace(/\D/g, "");
+    if (!token) { authMsg("Enter the code from your email.", true); return; }
+    $("verifyBtn").disabled = true; authMsg("Signing in…", false);
+    try { setSession(await authPost("/verify", { type: "email", email: codeEmail, token })); showCodeStep(false); enterApp(); }
+    catch (e) { authMsg(e.code === "otp_expired" ? "That code is wrong or has expired. Check it, or send a new one." : e.message, true); }
+    finally { $("verifyBtn").disabled = false; }
   }
   function authMsg(m, err) { const el = $("authMsg"); el.textContent = m; el.className = err ? "err" : "ok"; }
   function signOut() { stopPolling(); clearSession(); rowsData = []; lastSnapshot = ""; renderTopbar(); renderTabs(); renderView(); renderStats(); showAuth(true); }
@@ -1133,9 +1144,11 @@
   $("delSel").addEventListener("click", () => delRows([...selected]));
   $("selAll").addEventListener("change", (e) => { const vis = getFiltered().map((r) => r.id); if (e.target.checked) vis.forEach((id) => selected.add(id)); else vis.forEach((id) => selected.delete(id)); renderBody(); });
 
-  $("authBtn").addEventListener("click", doAuth);
-  $("password").addEventListener("keydown", (e) => { if (e.key === "Enter") doAuth(); });
-  $("toggleMode").onclick = () => setAuthMode(authMode === "signin" ? "signup" : "signin");
+
+  $("emailForm").addEventListener("submit", (e) => { e.preventDefault(); sendCode(false); });
+  $("codeForm").addEventListener("submit", (e) => { e.preventDefault(); verifyCode(); });
+  $("resendCode").addEventListener("click", () => sendCode(true));
+  $("changeEmail").addEventListener("click", () => showCodeStep(false));
 
   // nav rail
   $("rail").addEventListener("click", (e) => { const item = e.target.closest(".railitem"); if (item) setNav(item.dataset.nav); });
@@ -1279,11 +1292,11 @@
   applyTheme();
   applyNavCollapsed();
   renderTopbar();
-  setAuthMode("signin");
   setupFilters();
   setupKanban();
   $("gridWrap").style.display = viewMode === "grid" ? "" : "none";
   $("kanban").style.display = viewMode === "grid" ? "none" : "";
+  showCodeStep(false);
   if (session && session.access_token) enterApp(); else showAuth(true);
 </script>
 </body>
