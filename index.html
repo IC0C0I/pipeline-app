@@ -313,7 +313,6 @@
             <th class="colref">Ref</th>
             <th class="sortable" data-sort="distributor">Distributor<span class="caret" data-c="distributor"></span></th>
             <th class="sortable" data-sort="date_order">Date Ordered<span class="caret" data-c="date_order"></span></th>
-            <th class="sortable" data-sort="source">Source<span class="caret" data-c="source"></span></th>
             <th>Order Sheet</th>
             <th class="sortable num" data-sort="order_amount">Order Amount<span class="caret" data-c="order_amount"></span></th>
             <th class="sortable" data-sort="status">OTDB Status<span class="caret" data-c="status"></span></th>
@@ -325,6 +324,7 @@
             <th>Re-order Sheet</th>
             <th class="sortable" data-sort="reordered">Re-ordered?<span class="caret" data-c="reordered"></span></th>
             <th class="sortable" data-sort="note">Note<span class="caret" data-c="note"></span></th>
+            <th class="sortable" data-sort="source">Source<span class="caret" data-c="source"></span></th>
             <th class="colact"></th>
           </tr>
         </thead>
@@ -976,7 +976,6 @@
       '<td class="colref"><span class="ref" data-copy="' + r.id + '" title="Click to copy id">' + r.id.slice(0, 8).toUpperCase() + "</span></td>" +
       "<td>" + ci(r.id, "distributor", "text", r.distributor) + "</td>" +
       "<td>" + ci(r.id, "date_order", "date", r.date_order, 'type="date"') + "</td>" +
-      '<td><select class="status ' + slug(src) + '" data-id="' + r.id + '" data-field="source">' + sourceOpts + "</select></td>" +
       "<td>" + linkCell(r, "order_sheet", true) + "</td>" +
       '<td class="num">' + moneyCell(r.id, "order_amount", r.order_amount) + "</td>" +
       '<td><select class="status ' + slug(st) + '" data-id="' + r.id + '" data-field="status">' + statusOpts + "</select></td>" +
@@ -988,6 +987,7 @@
       "<td>" + linkCell(r, "reorder_sheet", true) + "</td>" +
       '<td><select class="status ' + slug(ro) + '" data-id="' + r.id + '" data-field="reordered">' + reorderedOpts + "</select></td>" +
       "<td>" + ci(r.id, "note", "text", r.note) + "</td>" +
+      '<td><select class="status ' + slug(src) + '" data-id="' + r.id + '" data-field="source">' + sourceOpts + "</select></td>" +
       '<td class="colact"><span class="rowmail" data-mail="' + r.id + '" title="Email this item to ' + NOTIFY_EMAIL + '">✉</span><span class="trash" data-del="' + r.id + '" title="Delete row">🗑</span></td>';
     return tr;
   }
